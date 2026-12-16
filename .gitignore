@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-ssr/
+
+# Local env files
+.env.local
+.env.*.local
+
+# Capacitor / Android build artifacts
+android/app/build/
+android/.gradle/
+android/build/
+*.keystore
+*.jks
+
+# Editor & OS files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
