@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  base: process.env.VITE_BASE_PATH || './',
   plugins: [
     react(),
     tailwindcss(),
@@ -18,6 +19,8 @@ export default defineConfig({
         background_color: '#F8FAFC',
         display: 'standalone',
         orientation: 'portrait',
+        start_url: '.',
+        scope: '.',
         lang: 'vi',
         icons: [
           {

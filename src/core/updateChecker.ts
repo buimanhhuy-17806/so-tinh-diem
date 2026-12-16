@@ -25,11 +25,17 @@ function compareSemver(a: string, b: string): number {
 }
 
 /**
- * Kiểm tra bản cập nhật mới không chặn luồng mở app.
+ * Kiểm tra bản cập nhật APK mới không chặn luồng mở app.
+ * Bỏ qua trên iOS (vì iOS tự cập nhật qua PWA và không cài được .apk).
  * Nếu mất mạng hoặc lỗi tải JSON sẽ trả về null để người dùng tiếp tục dùng bình thường.
  */
 export async function checkForAppUpdate(): Promise<UpdateInfo | null> {
   try {
+    const isIOS =
+      typeof navigator !== 'undefined' &&
+      /iPad|iPhone|iPod/.test(navigator.userAgent);
+    if (isIOS) return null;
+
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 4000);
     const res = await fetch(VERSION_URL, {
