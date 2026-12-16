@@ -18,7 +18,7 @@ describe('useGameStore — Chủ bàn, Rollback ván, Đổi Chủ bàn, Xóa & 
       roundCount: 2,
       rounds: [],
       undoStack: [],
-      lastHostRoundRollback: null,
+      hostRoundRollbackStack: [],
       sessionHistory: [],
       lastCompletedSession: null,
     });
@@ -54,17 +54,32 @@ describe('useGameStore — Chủ bàn, Rollback ván, Đổi Chủ bàn, Xóa & 
     expect(current.players.find((p) => p.id === 'an')?.score).toBe(60);
     expect(current.players.find((p) => p.id === 'binh')?.score).toBe(-90);
     expect(calculateHostScore(current.players, current.hostId)).toBe(30);
-    expect(current.lastHostRoundRollback).not.toBeNull();
+    expect(current.hostRoundRollbackStack.length).toBe(1);
 
-    // Rollback ván vừa chốt -> điểm tổng quay lại cũ VÀ điểm tạm (+10, -20) được khôi phục để sửa!
+    // Chốt thêm ván nữa để test rollback nhiều ván liên tiếp
+    current.adjustPendingDelta('an', 10);
+    useGameStore.getState().commitCurrentRound();
+    current = useGameStore.getState();
+    expect(current.roundCount).toBe(4);
+    expect(current.players.find((p) => p.id === 'an')?.score).toBe(70);
+    expect(current.hostRoundRollbackStack.length).toBe(2);
+
+    // Rollback ván 4 -> quay về ván 3 và xóa trắng điểm tạm về 0
+    current.rollbackLastHostRound();
+    current = useGameStore.getState();
+    expect(current.roundCount).toBe(3);
+    expect(current.players.find((p) => p.id === 'an')?.score).toBe(60);
+    expect(current.players.find((p) => p.id === 'an')?.pendingDelta).toBe(0);
+
+    // Rollback tiếp ván 3 -> quay về ván 2 và xóa trắng toàn bộ điểm tạm về 0
     current.rollbackLastHostRound();
     current = useGameStore.getState();
     expect(current.roundCount).toBe(2);
     expect(current.rounds.length).toBe(0);
     expect(current.players.find((p) => p.id === 'an')?.score).toBe(50);
-    expect(current.players.find((p) => p.id === 'an')?.pendingDelta).toBe(10);
+    expect(current.players.find((p) => p.id === 'an')?.pendingDelta).toBe(0);
     expect(current.players.find((p) => p.id === 'binh')?.score).toBe(-70);
-    expect(current.players.find((p) => p.id === 'binh')?.pendingDelta).toBe(-20);
+    expect(current.players.find((p) => p.id === 'binh')?.pendingDelta).toBe(0);
     expect(calculateHostScore(current.players, current.hostId)).toBe(20);
   });
 

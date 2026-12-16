@@ -70,6 +70,7 @@ export interface HostRoundRollbackSnapshot {
   playersBeforeCommit: Player[];
   hostId: string | null;
   roundCountBeforeCommit: number;
+  roundsBeforeCommit: RoundRecord[];
   committedRoundId: string;
 }
 

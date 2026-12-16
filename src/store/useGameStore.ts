@@ -79,9 +79,9 @@ interface GameStoreState {
   rounds: RoundRecord[];
   sortByRank: boolean;
 
-  // Undo & Dedicated Host Rollback
+  // Undo & Dedicated Host Rollback (hỗ trợ rollback nhiều ván liên tiếp)
   undoStack: GameSnapshot[];
-  lastHostRoundRollback: HostRoundRollbackSnapshot | null;
+  hostRoundRollbackStack: HostRoundRollbackSnapshot[];
 
   // Completed sessions history
   sessionHistory: CompletedSession[];
@@ -190,7 +190,7 @@ export const useGameStore = create<GameStoreState>()(
       sortByRank: false,
 
       undoStack: [],
-      lastHostRoundRollback: null,
+      hostRoundRollbackStack: [],
 
       sessionHistory: [],
       lastCompletedSession: null,
@@ -288,7 +288,7 @@ export const useGameStore = create<GameStoreState>()(
               0,
               MAX_SESSION_HISTORY
             ),
-            lastHostRoundRollback: null,
+            hostRoundRollbackStack: [],
             undoStack: [],
           });
         }
@@ -380,7 +380,7 @@ export const useGameStore = create<GameStoreState>()(
           roundCount: 0,
           rounds: [],
           undoStack: [],
-          lastHostRoundRollback: null,
+          hostRoundRollbackStack: [],
           screen: 'play',
         });
       },
@@ -492,16 +492,22 @@ export const useGameStore = create<GameStoreState>()(
             }),
           };
 
+          const rollbackEntry: HostRoundRollbackSnapshot = {
+            playersBeforeCommit,
+            hostId: state.hostId,
+            roundCountBeforeCommit: state.roundCount,
+            roundsBeforeCommit: cloneRounds(state.rounds),
+            committedRoundId: roundId,
+          };
+
           set({
             players: committedPlayers,
             roundCount: nextRoundNumber,
             rounds: trimSessionRounds([...state.rounds, record]),
-            lastHostRoundRollback: {
-              playersBeforeCommit,
-              hostId: state.hostId,
-              roundCountBeforeCommit: state.roundCount,
-              committedRoundId: roundId,
-            },
+            hostRoundRollbackStack: [
+              ...(state.hostRoundRollbackStack ?? []),
+              rollbackEntry,
+            ].slice(-MAX_IN_GAME_ROUNDS),
           });
           return;
         }
@@ -541,15 +547,21 @@ export const useGameStore = create<GameStoreState>()(
 
       rollbackLastHostRound: () => {
         const state = get();
-        const rb = state.lastHostRoundRollback;
-        if (!rb) return;
+        const stack = state.hostRoundRollbackStack ?? [];
+        if (stack.length === 0) return;
+        const rb = stack[stack.length - 1];
 
         set({
-          players: clonePlayers(rb.playersBeforeCommit),
+          players: rb.playersBeforeCommit.map((p) => ({
+            ...p,
+            pendingDelta: 0,
+          })),
           hostId: rb.hostId,
           roundCount: rb.roundCountBeforeCommit,
-          rounds: state.rounds.filter((r) => r.id !== rb.committedRoundId),
-          lastHostRoundRollback: null,
+          rounds: rb.roundsBeforeCommit
+            ? cloneRounds(rb.roundsBeforeCommit)
+            : state.rounds.filter((r) => r.id !== rb.committedRoundId),
+          hostRoundRollbackStack: stack.slice(0, -1),
         });
       },
 
@@ -566,7 +578,7 @@ export const useGameStore = create<GameStoreState>()(
           // Cả bàn đang 0 điểm -> đổi Chủ bàn ngay không cần reset hay lưu bản ghi rỗng
           set({
             hostId: newHostId,
-            lastHostRoundRollback: null,
+            hostRoundRollbackStack: [],
             undoStack: pushUndo(state.undoStack, snapshot),
           });
           return;
@@ -607,7 +619,7 @@ export const useGameStore = create<GameStoreState>()(
           players: resetPlayers,
           hostId: newHostId,
           rounds: [...state.rounds, archiveRecord],
-          lastHostRoundRollback: null,
+          hostRoundRollbackStack: [],
           undoStack: pushUndo(state.undoStack, snapshot),
         });
       },
@@ -733,7 +745,7 @@ export const useGameStore = create<GameStoreState>()(
           set({
             players: result.players,
             hostId: result.hostId,
-            lastHostRoundRollback: null,
+            hostRoundRollbackStack: [],
             undoStack: pushUndo(state.undoStack, snapshot),
           });
         } else {
@@ -757,7 +769,7 @@ export const useGameStore = create<GameStoreState>()(
           roundCount: previous.roundCount,
           bankBalance: previous.bankBalance,
           rounds: cloneRounds(previous.rounds),
-          lastHostRoundRollback: null,
+          hostRoundRollbackStack: [],
           undoStack: state.undoStack.slice(0, -1),
         });
       },
@@ -797,7 +809,7 @@ export const useGameStore = create<GameStoreState>()(
           hasActiveSession: false,
           lastCompletedSession: completed,
           sessionHistory: nextHistory,
-          lastHostRoundRollback: null,
+          hostRoundRollbackStack: [],
           screen: 'summary',
         });
       },
@@ -818,7 +830,7 @@ export const useGameStore = create<GameStoreState>()(
           roundCount: 0,
           rounds: [],
           undoStack: [],
-          lastHostRoundRollback: null,
+          hostRoundRollbackStack: [],
           hasActiveSession: true,
           screen: 'play',
         });
@@ -851,7 +863,7 @@ export const useGameStore = create<GameStoreState>()(
         rounds: state.rounds,
         sortByRank: state.sortByRank,
         undoStack: state.undoStack,
-        lastHostRoundRollback: state.lastHostRoundRollback,
+        hostRoundRollbackStack: state.hostRoundRollbackStack,
         sessionHistory: state.sessionHistory,
       }),
     }

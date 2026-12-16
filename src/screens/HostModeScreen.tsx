@@ -38,7 +38,7 @@ export function HostModeScreen() {
     roundCount,
     rounds,
     undoStack,
-    lastHostRoundRollback,
+    hostRoundRollbackStack,
     setScreen,
     setPlayerStake,
     adjustPendingDelta,
@@ -59,9 +59,13 @@ export function HostModeScreen() {
   const [pendingDelete, setPendingDelete] = useState<Player | null>(null);
   const [pendingHostSwap, setPendingHostSwap] = useState<Player | null>(null);
   const [isScoreVisible, setIsScoreVisible] = useState(true);
-  const [justCommitted, setJustCommitted] = useState(false);
+  const [statusBanner, setStatusBanner] = useState<
+    'committed' | 'rolled-back' | null
+  >(null);
   // Lưu chuỗi đang gõ trong ô điểm tạm (hỗ trợ gõ dấu "-" trước khi gõ số)
   const [rawInputs, setRawInputs] = useState<Record<string, string>>({});
+
+  const canRollback = (hostRoundRollbackStack?.length ?? 0) > 0;
 
   const hostPlayer = players.find((p) => p.id === hostId) ?? players[0] ?? null;
   const hostScore = calculateHostScore(players, hostPlayer?.id ?? null);
@@ -121,8 +125,18 @@ export function HostModeScreen() {
   const handleCommitRound = () => {
     commitCurrentRound();
     setRawInputs({});
-    setJustCommitted(true);
-    window.setTimeout(() => setJustCommitted(false), 2000);
+    setStatusBanner('committed');
+    window.setTimeout(() => {
+      setStatusBanner((curr) => (curr === 'committed' ? null : curr));
+    }, 2000);
+  };
+
+  const handleRollbackRound = () => {
+    rollbackLastHostRound();
+    setStatusBanner('rolled-back');
+    window.setTimeout(() => {
+      setStatusBanner((curr) => (curr === 'rolled-back' ? null : curr));
+    }, 2500);
   };
 
   const handleDeleteRequest = (player: Player) => {
@@ -413,9 +427,13 @@ export function HostModeScreen() {
       {/* Sticky Footer: Tổng phát sinh + Rollback ván + Chốt ván */}
       <div className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md border-t border-slate-200/80 bg-white/95 px-4 pt-3 backdrop-blur-md safe-bottom dark:border-slate-800/80 dark:bg-[#141B2D]/95">
         <div className="mb-2.5 flex items-center justify-between px-1 text-sm">
-          {justCommitted ? (
+          {statusBanner === 'committed' ? (
             <span className="font-bold text-emerald-600 dark:text-emerald-400">
               ✓ Đã chốt ván thành công!
+            </span>
+          ) : statusBanner === 'rolled-back' ? (
+            <span className="font-bold text-amber-600 dark:text-amber-400">
+              ↺ Đã hủy ván vừa chốt!
             </span>
           ) : (
             <>
@@ -432,12 +450,12 @@ export function HostModeScreen() {
         </div>
 
         <div
-          className={`grid gap-2.5 ${lastHostRoundRollback ? 'grid-cols-2' : 'grid-cols-1'}`}
+          className={`grid gap-2.5 ${canRollback ? 'grid-cols-2' : 'grid-cols-1'}`}
         >
-          {lastHostRoundRollback && (
+          {canRollback && (
             <button
               type="button"
-              onClick={rollbackLastHostRound}
+              onClick={handleRollbackRound}
               className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 text-sm font-bold text-amber-800 transition active:scale-[0.98] dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
             >
               <RotateCcw className="h-4 w-4" />
