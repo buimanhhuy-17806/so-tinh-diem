@@ -2,12 +2,15 @@ import type { UpdateInfo } from '../types/game';
 
 export const APP_VERSION = '1.0.0';
 
-/**
- * URL tới version.json trên GitHub Releases (có thể cấu hình qua biến môi trường VITE_VERSION_JSON_URL).
- * Mặc định fallback về /version.json cục bộ để app hoạt động an toàn kể cả khi offline.
- */
+
+
+
+const DEFAULT_GITHUB_VERSION_URL =
+  'https://github.com/buimanhhuy-17806/so-tinh-diem/releases/latest/download/version.json';
+
 const VERSION_URL =
-  import.meta.env.VITE_VERSION_JSON_URL || '/version.json';
+  import.meta.env.VITE_VERSION_JSON_URL ||
+  (import.meta.env.PROD ? DEFAULT_GITHUB_VERSION_URL : '/version.json');
 
 function compareSemver(a: string, b: string): number {
   const pa = a.replace(/^v/, '').split('.').map(Number);
